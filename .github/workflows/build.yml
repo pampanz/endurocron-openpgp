@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
-    # A version tag (v0.1.1) builds the xcframework and publishes it as a GitHub release.
+    # A version tag (v0.1.2) builds the xcframework and publishes it as a GitHub release.
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -26,6 +26,8 @@ jobs:
       - run: go mod verify
       - run: go vet ./...
       - run: go test -count=1 ./...
+      # Known vulnerabilities in the code paths used (pinned in go.mod as a tool); Dependabot covers the rest.
+      - run: go tool govulncheck ./...
 
   xcframework:
     needs: test

@@ -50,7 +50,7 @@ Only the owner can change this repository; anyone can read it, fork it or propos
 - Workflows get a read-only token unless a job asks for more. Only GitHub's own actions may run, pinned by commit.
   A first-time contributor's pull request runs no workflow until the owner approves it.
 - Dependencies come from the Go module proxy and are checked against `go.sum` (`go mod verify` in CI);
-  Dependabot reports known vulnerabilities.
+  `govulncheck` checks the code paths used on every push and Dependabot reports known vulnerabilities.
 - Each release's zip has a build attestation: proof that this repository's workflow built it from the tagged commit.
   The app pins the version and the zip's SHA-256 in its own repo and refuses any other file. Check by hand with
   `gh attestation verify EndurocronOpenPGP.xcframework.zip -R pampanz/endurocron-openpgp`.
