@@ -3,11 +3,13 @@ name: Build
 on:
   push:
     branches: [main]
-    # A version tag (v0.1.0) builds the xcframework and publishes it as a GitHub release.
+    # A version tag (v0.1.1) builds the xcframework and publishes it as a GitHub release.
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
+# Supply chain (README, "Trust"): actions pinned by commit, read-only token by default, the xcframework attested
+# (where and from which commit it was built) and published with its SHA-256 in an immutable release.
 permissions:
   contents: read
 
@@ -15,10 +17,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - run: go mod verify
       - run: go vet ./...
       - run: go test -count=1 ./...
 
@@ -26,20 +31,30 @@ jobs:
     needs: test
     runs-on: macos-15
     permissions:
-      contents: write
+      contents: write # the release, only on a tag
+      id-token: write # the build attestation
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false # a release is built from the module proxy, checked against go.sum, not from a cache
       - name: Build the xcframework
         run: scripts/build-xcframework.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: EndurocronOpenPGP.xcframework
           path: |
             build/EndurocronOpenPGP.xcframework.zip
             build/EndurocronOpenPGP.xcframework.zip.sha256
+      - name: Attest the build
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: build/EndurocronOpenPGP.xcframework.zip
       - name: Release
         if: github.ref_type == 'tag'
         env:
@@ -48,4 +63,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             build/EndurocronOpenPGP.xcframework.zip build/EndurocronOpenPGP.xcframework.zip.sha256 \
             --title "$GITHUB_REF_NAME" \
-            --notes "EndurocronOpenPGP.xcframework for iOS 15+ (arm64 devices, arm64 simulator). SHA-256: $(cut -d' ' -f1 build/EndurocronOpenPGP.xcframework.zip.sha256)"
+            --notes "EndurocronOpenPGP.xcframework for iOS 15+ (arm64 devices, arm64 simulator). SHA-256: $(cut -d' ' -f1 build/EndurocronOpenPGP.xcframework.zip.sha256). Check where it was built: gh attestation verify EndurocronOpenPGP.xcframework.zip -R ${{ github.repository }}"
